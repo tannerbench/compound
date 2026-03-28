@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>複利シミュレーター</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+:root {
+  --bg: #f0f4ff;
+  --white: #ffffff;
+  --primary: #4361ee;
+  --primary-light: #eef0fd;
+  --green: #06d6a0;
+  --green-light: #e6faf5;
+  --orange: #ff6b6b;
+  --orange-light: #fff0f0;
+  --yellow: #ffd166;
+  --purple: #7b5ea7;
+  --text: #1e2235;
+  --muted: #8890b0;
+  --border: #dde3f5;
+  --card-shadow: 0 4px 20px rgba(67,97,238,0.10);
+  --radius: 18px;
+  --radius-sm: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* HEADER */
+.header {
+  background: var(--primary);
+  padding: 18px 32px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-icon {
+  width: 42px; height: 42px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+}
+
+.header h1 {
+  font-family: 'Nunito', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+
+.header p {
+  font-size: 12px;
+  color: rgba(255,255,255,0.7);
+  margin-top: 1px;
+}
+
+
+
+/* LAYOUT */
+.layout {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 0;
+  min-height: calc(100vh - 120px);
+}
+
+/* CONTROLS PANEL */
+.controls {
+  background: var(--white);
+  border-right: 2px solid var(--border);
+  padding: 28px 24px;
+  overflow-y: auto;
+}
+
+.panel-title {
+  font-family: 'Nunito', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 18px;
+  margin-top: 26px;
+}
+.panel-title:first-child { margin-top: 0; }
+
+/* SLIDER CONTROL */
+.ctrl {
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  padding: 16px 16px 14px;
+  margin-bottom: 12px;
+}
+
+.ctrl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.ctrl-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ctrl-value {
+  font-family: 'Nunito', sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--primary);
+  letter-spacing: -0.02em;
+}
+
+.ctrl-value.green { color: var(--green); }
+.ctrl-value.orange { color: var(--orange); }
+
+/* SLIDER TRACK */
+.slider-wrap {
+  position: relative;
+  padding: 4px 0;
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 3px solid var(--primary);
+  box-shadow: 0 2px 8px rgba(67,97,238,0.25);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+input[type=range].green-range::-webkit-slider-thumb { border-color: var(--green); }
+input[type=range].orange-range::-webkit-slider-thumb { border-color: var(--orange); }
+
+.slider-minmax {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* FREQUENCY SELECT */
+.freq-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--white);
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238890b0' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.freq-select:focus { border-color: var(--primary); }
+
+/* SCENARIOS */
+.scenario-list { display: flex; flex-direction: column; gap: 10px; }
+
+.scenario-item {
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  padding: 14px 14px 12px;
+  border-left: 4px solid var(--primary);
+  transition: box-shadow 0.15s;
+}
+
+.scenario-item:hover { box-shadow: var(--card-shadow); }
+
+.s-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.s-name-wrap { display: flex; align-items: center; gap: 8px; }
+
+.s-badge {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.s-name {
+  font-size: 13px;
+  font-weight: 700;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: var(--text);
+  width: 140px;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+.s-remove {
+  width: 24px; height: 24px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 18px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+
+.s-remove:hover { background: var(--orange-light); color: var(--orange); }
+
+.s-rate-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.s-rate-label { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+.s-rate-val {
+  font-family: 'Nunito', sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+  min-width: 44px;
+  text-align: right;
+}
+
+.s-slider {
+  flex: 1;
+}
+
+.btn-add-scenario {
+  width: 100%;
+  padding: 12px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 8px;
+}
+
+.btn-add-scenario:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+/* RIGHT PANEL */
+.right {
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* SUMMARY CARDS */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.scard {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--card-shadow);
+  border-top: 4px solid var(--primary);
+  transition: transform 0.15s;
+}
+
+.scard:hover { transform: translateY(-2px); }
+
+.scard-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.scard-value {
+  font-family: 'Nunito', sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--primary);
+}
+
+.scard-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.scard-gain {
+  display: inline-block;
+  margin-top: 6px;
+  background: var(--green-light);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+
+/* FORMULA BOX */
+.formula-box {
+  background: #1e2235;
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.formula-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 6px;
+}
+
+.formula-text {
+  font-family: 'Nunito', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.9);
+  letter-spacing: 0.02em;
+}
+
+.formula-text em {
+  color: var(--yellow);
+  font-style: normal;
+}
+
+.formula-sep {
+  width: 1px;
+  height: 36px;
+  background: rgba(255,255,255,0.1);
+}
+
+.formula-vars {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.fv {
+  font-size: 11px;
+  color: rgba(255,255,255,0.5);
+}
+
+.fv span {
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+/* CHART */
+.chart-box {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--card-shadow);
+}
+
+.box-title {
+  font-family: 'Nunito', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.box-title .icon {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+
+.chart-wrap { position: relative; height: 270px; }
+
+/* TABLE */
+.table-box {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.table-header {
+  padding: 18px 22px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--bg);
+}
+
+.legend-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.leg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+.table-wrap { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+thead th {
+  padding: 10px 16px;
+  background: var(--bg);
+  text-align: right;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 2px solid var(--border);
+}
+
+thead th:first-child { text-align: center; }
+
+tbody td {
+  padding: 9px 16px;
+  text-align: right;
+  border-bottom: 1px solid var(--bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tbody td:first-child {
+  text-align: center;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+tbody tr:hover td { background: #f8f9ff; }
+
+.gain { color: var(--green); }
+.loss { color: var(--orange); }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .controls { border-right: none; border-bottom: 2px solid var(--border); }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-icon">💰</div>
+  <div>
+    <h1>複利シミュレーター</h1>
+    <p>お金がお金を生む「複利」のパワーを体感しよう</p>
+  </div>
+</header>
+
+
+
+<div class="layout">
+  <!-- CONTROLS -->
+  <aside class="controls">
+
+    <div class="panel-title" id="panel-basic-title">💡 基本設定</div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <div class="ctrl-label" id="label-principal">元本（最初に預ける金額）</div>
+        <div class="ctrl-value" id="val-principal">100万円</div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="sl-principal" min="0" max="500" value="10" step="5" oninput="syncPrincipal()">
+      </div>
+      <div class="slider-minmax"><span>0円</span><span>5,000万円</span></div>
+    </div>
+
+    <div class="ctrl" id="ctrl-addition">
+      <div class="ctrl-top">
+        <div class="ctrl-label">月々の積立額</div>
+        <div class="ctrl-value green" id="val-addition">3万円</div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" class="green-range" id="sl-addition" min="0" max="20" value="3" step="1" oninput="syncAddition()">
+      </div>
+      <div class="slider-minmax"><span>0円</span><span>20万円</span></div>
+    </div>
+
+
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <div class="ctrl-label">運用期間</div>
+        <div class="ctrl-value" id="val-years">20年</div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="sl-years" min="1" max="40" value="20" step="1" oninput="syncYears()">
+      </div>
+      <div class="slider-minmax"><span>1年</span><span>40年</span></div>
+    </div>
+
+
+
+    <div class="panel-title">📊 シナリオ比較（年利の設定）</div>
+
+    <div class="scenario-list" id="scenario-list"></div>
+    <button class="btn-add-scenario" id="btn-add" onclick="addScenario()">＋ シナリオを追加する</button>
+
+  </aside>
+
+  <!-- RIGHT -->
+  <main class="right">
+
+    <!-- Formula -->
+    <div class="formula-box" id="formula-box">
+      <div>
+        <div class="formula-title">使っている計算式</div>
+        <div class="formula-text" id="formula-text">
+          A = P × (1 + <em>r/n</em>)<sup><em>nt</em></sup> + M × ...
+        </div>
+      </div>
+      <div class="formula-sep"></div>
+      <div class="formula-vars" id="formula-vars"></div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary-grid" id="summary-grid"></div>
+
+    <!-- Chart -->
+    <div class="chart-box">
+      <div class="box-title">
+        <div class="icon" style="background:#eef0fd">📈</div>
+        資産の推移グラフ
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-box">
+      <div class="table-header">
+        <div class="box-title" style="margin:0">
+          <div class="icon" style="background:#e6faf5">📋</div>
+          年ごとの詳細
+        </div>
+        <div class="legend-row" id="legend-row"></div>
+      </div>
+      <div class="table-wrap">
+        <table id="detail-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const COLORS = ['#4361ee','#ff6b6b','#06d6a0','#ffd166','#7b5ea7'];
+const COLORS_BG = [
+  'rgba(67,97,238,0.10)','rgba(255,107,107,0.10)',
+  'rgba(6,214,160,0.10)','rgba(255,209,102,0.10)','rgba(123,94,167,0.10)'
+];
+
+let mode = 'saving';
+let chart = null;
+
+let scenarios = [
+  { id:0, name:'保守的 (2%)', rate:2 },
+  { id:1, name:'標準 (5%)',   rate:5 },
+  { id:2, name:'積極的 (8%)', rate:8 },
+];
+let nextId = 3;
+
+// ---- Sync sliders ----
+function syncPrincipal() {
+  const v = parseInt(document.getElementById('sl-principal').value);
+  const yen = v * 100000; // 10万円単位
+  document.getElementById('val-principal').textContent = fmtLabel(yen);
+  recalc();
+}
+
+function syncAddition() {
+  const v = parseInt(document.getElementById('sl-addition').value);
+  document.getElementById('val-addition').textContent = v + '万円';
+  recalc();
+}
+
+function syncYears() {
+  const v = parseInt(document.getElementById('sl-years').value);
+  document.getElementById('val-years').textContent = v + '年';
+  recalc();
+}
+
+function fmtLabel(n) {
+  if (n === 0) return '0円';
+  if (n >= 1e8) return (n/1e8).toFixed(n%1e8===0?0:1) + '億円';
+  if (n >= 1e4) return Math.round(n/1e4) + '万円';
+  return n.toLocaleString() + '円';
+}
+
+function getParams() {
+  return {
+    principal: parseInt(document.getElementById('sl-principal').value) * 100000,
+    addition:  parseInt(document.getElementById('sl-addition').value) * 10000,
+    years:     parseInt(document.getElementById('sl-years').value),
+    freq:      12,
+  };
+}
+
+// ---- Scenarios ----
+function addScenario() {
+  if (scenarios.length >= 5) return;
+  const r = Math.min((scenarios[scenarios.length-1]?.rate||5) + 2, 20);
+  scenarios.push({ id: nextId++, name: `シナリオ${scenarios.length+1} (${r}%)`, rate: r });
+  renderScenarios();
+  recalc();
+}
+
+function removeScenario(id) {
+  if (scenarios.length <= 1) return;
+  scenarios = scenarios.filter(s => s.id !== id);
+  renderScenarios();
+  recalc();
+}
+
+function renderScenarios() {
+  const list = document.getElementById('scenario-list');
+  list.innerHTML = scenarios.map((s, i) => `
+    <div class="scenario-item" style="border-left-color:${COLORS[i]}">
+      <div class="s-top">
+        <div class="s-name-wrap">
+          <div class="s-badge" style="background:${COLORS[i]}"></div>
+          <input class="s-name" type="text" value="${s.name}"
+            oninput="scenarios[${i}].name=this.value;recalc()">
+        </div>
+        ${scenarios.length > 1 ? `<button class="s-remove" onclick="removeScenario(${s.id})">×</button>` : ''}
+      </div>
+      <div class="s-rate-row">
+        <div class="s-rate-label">年利</div>
+        <input type="range" class="s-slider" min="0" max="20" step="0.5" value="${s.rate}"
+          oninput="updateRate(${s.id}, parseFloat(this.value), this)">
+        <div class="s-rate-val" id="rv-${s.id}" style="color:${COLORS[i]}">${s.rate}%</div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('btn-add').style.opacity = scenarios.length >= 5 ? '0.4' : '1';
+}
+
+function updateRate(id, val, el) {
+  const s = scenarios.find(s => s.id === id);
+  if (!s) return;
+  s.rate = val;
+  document.getElementById('rv-' + id).textContent = val + '%';
+  recalc();
+}
+
+// ---- Calculations ----
+function calcSaving(p, annualRate, years, freq, monthlyAdd) {
+  const r = annualRate / 100 / freq;
+  let bal = p;
+  let contrib = p;
+  const data = [];
+  for (let y = 1; y <= years; y++) {
+    const mpp = 12 / freq;
+    for (let pd = 0; pd < freq; pd++) {
+      bal = bal * (1 + r) + monthlyAdd * mpp;
+      contrib += monthlyAdd * mpp;
+    }
+    data.push({ year: y, balance: Math.round(bal), contributed: Math.round(contrib), interest: Math.round(bal - contrib) });
+  }
+  return data;
+}
+
+
+
+function fmt(n) {
+  if (Math.abs(n) >= 1e8) return (n/1e8).toFixed(2) + '億';
+  if (Math.abs(n) >= 1e4) return Math.round(n/1e4) + '万';
+  return Math.round(n).toLocaleString();
+}
+function fmtFull(n) { return Math.round(n).toLocaleString() + '円'; }
+
+// ---- Render ----
+function recalc() {
+  const p = getParams();
+  const allData = scenarios.map(s =>
+    calcSaving(p.principal, s.rate, p.years, p.freq, p.addition)
+  );
+  renderFormula(p);
+  renderSummary(allData, p);
+  renderChart(allData, p);
+  renderTable(allData, p);
+}
+
+function renderFormula(p) {
+  const ftext = document.getElementById('formula-text');
+  const fvars = document.getElementById('formula-vars');
+  ftext.innerHTML = `A = P×(1+<em>r/n</em>)<sup><em>nt</em></sup> + M×(((1+<em>r/n</em>)<sup><em>nt</em></sup>−1)/(<em>r/n</em>))`;
+  fvars.innerHTML = `
+    <div class="fv">P = <span>${fmtFull(p.principal)}</span></div>
+    <div class="fv">M = <span>${fmtFull(p.addition)}/月</span></div>
+    <div class="fv">t = <span>${p.years}年</span></div>
+  `;
+}
+
+function renderSummary(allData, p) {
+  const el = document.getElementById('summary-grid');
+  const cards = scenarios.map((s, i) => {
+    const fin = allData[i][allData[i].length - 1];
+    const rate = ((fin.balance / fin.contributed - 1) * 100).toFixed(1);
+    return `
+      <div class="scard" style="border-top-color:${COLORS[i]}">
+        <div class="scard-label" style="color:${COLORS[i]}">${s.name}</div>
+        <div class="scard-value" style="color:${COLORS[i]}">${fmt(fin.balance)}円</div>
+        <div class="scard-sub">${p.years}年後の総資産</div>
+        <div class="scard-gain">利益 +${fmt(fin.interest)}円（+${rate}%）</div>
+      </div>`;
+  }).join('');
+  const contrib = allData[0][allData[0].length-1].contributed;
+  el.innerHTML = cards + `
+    <div class="scard" style="border-top-color:#8890b0">
+      <div class="scard-label">あなたの積立総額</div>
+      <div class="scard-value" style="color:#8890b0">${fmt(contrib)}円</div>
+      <div class="scard-sub">${p.years}年間の合計投入額</div>
+    </div>`;
+}
+
+function renderChart(allData, p) {
+  const labels = Array.from({ length: p.years }, (_, i) => `${i+1}年`);
+  const datasets = scenarios.map((s, i) => ({
+    label: s.name,
+    data: allData[i].map(d => d.balance),
+    borderColor: COLORS[i],
+    backgroundColor: COLORS_BG[i],
+    borderWidth: 2.5,
+    pointRadius: p.years <= 15 ? 3 : 2,
+    pointHoverRadius: 5,
+    tension: 0.35,
+    fill: i === 0,
+  }));
+  datasets.push({
+    label: '積立総額（参考）',
+    data: allData[0].map(d => d.contributed),
+    borderColor: '#ccc',
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderDash: [6,4],
+    pointRadius: 0,
+    tension: 0.3,
+    fill: false,
+  });
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            font: { family: "'Noto Sans JP'", size: 12, weight: '700' },
+            color: '#8890b0',
+            boxWidth: 14,
+            padding: 18,
+            usePointStyle: true,
+            pointStyle: 'circle',
+          }
+        },
+        tooltip: {
+          backgroundColor: '#1e2235',
+          titleColor: '#fff',
+          bodyColor: 'rgba(255,255,255,0.7)',
+          titleFont: { family: "'Nunito'", size: 13, weight: '800' },
+          bodyFont: { family: "'Noto Sans JP'", size: 12 },
+          padding: 14,
+          cornerRadius: 10,
+          callbacks: {
+            label: ctx => `  ${ctx.dataset.label}: ${Math.round(ctx.raw).toLocaleString()}円`,
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#f0f4ff' },
+          ticks: { font: { family: "'Nunito'", size: 11, weight: '700' }, color: '#8890b0' }
+        },
+        y: {
+          grid: { color: '#f0f4ff' },
+          ticks: {
+            font: { family: "'Nunito'", size: 11, weight: '700' },
+            color: '#8890b0',
+            callback: v => fmt(v) + '円'
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderTable(allData, p) {
+  const legend = document.getElementById('legend-row');
+  legend.innerHTML = scenarios.map((s,i) => `
+    <div class="leg">
+      <div class="leg-dot" style="background:${COLORS[i]}"></div>${s.name}
+    </div>`).join('');
+
+  const thead = document.querySelector('#detail-table thead');
+  const tbody = document.querySelector('#detail-table tbody');
+  const maxYear = Math.max(...allData.map(d => d.length));
+
+  thead.innerHTML = `<tr>
+    <th>年</th>
+    ${scenarios.map(s => `<th>残高</th><th>利益</th>`).join('')}
+    <th>積立総額</th>
+  </tr>`;
+  tbody.innerHTML = Array.from({ length: maxYear }, (_, yi) => {
+    const row0 = allData[0][yi];
+    return `<tr>
+      <td>${yi+1}</td>
+      ${allData.map((d,i) => {
+        const r = d[yi];
+        if (!r) return '<td>—</td><td>—</td>';
+        return `<td style="color:${COLORS[i]};font-weight:700">${fmtFull(r.balance)}</td>
+                <td class="gain">+${fmtFull(r.interest)}</td>`;
+      }).join('')}
+      <td style="color:#8890b0">${fmtFull(row0?.contributed||0)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Init
+renderScenarios();
+syncPrincipal();
+syncAddition();
+syncYears();
+</script>
+</body>
+</html>
